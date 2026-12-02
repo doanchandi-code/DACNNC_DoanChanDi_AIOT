@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#060b16">
+    <title>Sign in · AIoT Smart Space</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        :root {
+            --bg: #060b16;
+            --surface: rgba(15, 23, 42, 0.72);
+            --surface-2: rgba(30, 41, 59, 0.55);
+            --border: rgba(148, 163, 184, 0.14);
+            --border-strong: rgba(148, 163, 184, 0.24);
+            --text: #e2e8f0;
+            --text-muted: #94a3b8;
+            --text-dim: #64748b;
+            --cyan: #22d3ee;
+            --blue: #3b82f6;
+            --violet: #8b5cf6;
+            --green: #34d399;
+            --rose: #fb7185;
+            --radius-lg: 24px;
+            --radius-md: 14px;
+            --font: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+            --mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: var(--font);
+            color: var(--text);
+            background: var(--bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 32px 20px;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* ---------- Ambient background ---------- */
+        .bg-grid,
+        .bg-glow {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .bg-grid {
+            background-image:
+                linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+            background-size: 44px 44px;
+            mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+            -webkit-mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+        }
+
+        .bg-glow {
+            background:
+                radial-gradient(600px circle at 12% 18%, rgba(34, 211, 238, 0.16), transparent 60%),
+                radial-gradient(520px circle at 88% 82%, rgba(139, 92, 246, 0.16), transparent 60%),
+                radial-gradient(420px circle at 70% 10%, rgba(251, 113, 133, 0.08), transparent 60%);
+        }
+
+        /* ---------- Layout ---------- */
+        .page {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 1140px;
+            display: grid;
+            grid-template-columns: 1.15fr 0.85fr;
+            gap: 24px;
+            align-items: stretch;
+            animation: rise 0.6s ease both;
+        }
+
+        .intro-card,
+        .login-card {
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border);
+            overflow: hidden;
+            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+        }
+
+        /* ---------- Intro / hero ---------- */
+        .intro-card {
+            position: relative;
+            padding: 44px 42px;
+            background:
+                linear-gradient(160deg, rgba(15, 23, 42, 0.9), rgba(8, 13, 28, 0.85));
+        }
+
+        .radar {
+            position: absolute;
+            top: -110px;
+            right: -110px;
+            width: 340px;
+            height: 340px;
+            border-radius: 50%;
+            pointer-events: none;
+            background:
+                repeating-radial-gradient(circle, transparent 0 38px, rgba(34, 211, 238, 0.12) 38px 39px);
+            opacity: 0.8;
+        }
+
+        .radar::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            background: conic-gradient(from 0deg, rgba(34, 211, 238, 0.28), transparent 70deg);
+            animation: sweep 5s linear infinite;
+        }
+
+        .brand {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 14px 8px 8px;
+            border-radius: 999px;
+            background: rgba(34, 211, 238, 0.08);
+            border: 1px solid rgba(34, 211, 238, 0.22);
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            color: #a5f3fc;
+        }
+
+        .brand-mark {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            background: linear-gradient(135deg, var(--cyan), var(--blue));
+            color: #04121c;
+            font-size: 13px;
+        }
+
+        .eyebrow {
+            margin: 30px 0 10px;
+            font-family: var(--mono);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--cyan);
+        }
+
+        .intro-title {
+            margin: 0 0 16px;
+            font-size: clamp(30px, 3.6vw, 42px);
+            line-height: 1.12;
+            font-weight: 800;
+            letter-spacing: -0.8px;
+            color: #f8fafc;
+        }
+
+        .intro-title .grad {
+            background: linear-gradient(90deg, var(--cyan), #818cf8 55%, var(--rose));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .intro-desc {
+            margin: 0 0 26px;
+            color: var(--text-muted);
+            font-size: 15.5px;
+            line-height: 1.7;
+            max-width: 540px;
+        }
+
+        .feature-list {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .feature-item {
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+            padding: 14px;
+            border-radius: var(--radius-md);
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            transition: border-color 0.25s ease, transform 0.25s ease, background 0.25s ease;
+        }
+
+        .feature-item:hover {
+            transform: translateY(-2px);
+            border-color: rgba(34, 211, 238, 0.35);
+            background: rgba(30, 41, 59, 0.75);
+        }
+
+        .feature-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 15px;
+        }
+
+        .fi-cyan   { background: rgba(34, 211, 238, 0.12); color: #67e8f9; }
+        .fi-rose   { background: rgba(251, 113, 133, 0.12); color: #fda4af; }
+        .fi-violet { background: rgba(139, 92, 246, 0.14); color: #c4b5fd; }
+        .fi-green  { background: rgba(52, 211, 153, 0.12); color: #6ee7b7; }
+
+        .feature-text strong {
+            display: block;
+            margin-bottom: 4px;
+            font-size: 14px;
+            color: #f1f5f9;
+        }
+
+        .feature-text span {
+            color: var(--text-muted);
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .pipeline {
+            margin-top: 26px;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            font-family: var(--mono);
+            font-size: 11.5px;
+            color: var(--text-muted);
+        }
+
+        .pipeline-step {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 7px 10px;
+            border-radius: 9px;
+            background: rgba(2, 6, 23, 0.55);
+            border: 1px solid var(--border);
+        }
+
+        .pipeline-step i {
+            color: var(--cyan);
+        }
+
+        .pipeline-arrow {
+            color: var(--text-dim);
+            font-size: 10px;
+        }
+
+        /* ---------- Login card ---------- */
+        .login-card {
+            background: rgba(10, 16, 32, 0.82);
+            padding: 42px 36px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            position: relative;
+        }
+
+        .login-card::before {
+            content: "";
+            position: absolute;
+            inset: 0 0 auto 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--cyan), var(--violet), transparent);
+        }
+
+        .login-logo {
+            width: 54px;
+            height: 54px;
+            border-radius: 16px;
+            display: grid;
+            place-items: center;
+            margin-bottom: 20px;
+            font-size: 22px;
+            color: #04121c;
+            background: linear-gradient(135deg, var(--cyan), var(--blue));
+            box-shadow: 0 12px 30px rgba(34, 211, 238, 0.25);
+        }
+
+        .login-header {
+            margin-bottom: 26px;
+        }
+
+        .login-header h2 {
+            margin: 0 0 8px;
+            font-size: 28px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            color: #f8fafc;
+        }
+
+        .login-header p {
+            margin: 0;
+            color: var(--text-muted);
+            font-size: 14.5px;
+            line-height: 1.6;
+        }
+
+        .flash {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            margin-bottom: 16px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: rgba(244, 63, 94, 0.1);
+            border: 1px solid rgba(244, 63, 94, 0.35);
+            color: #fecdd3;
+            font-size: 14px;
+            line-height: 1.5;
+            animation: shake 0.4s ease;
+        }
+
+        .flash::before {
+            content: "\f071";
+            font-family: "Font Awesome 6 Free";
+            font-weight: 900;
+            color: var(--rose);
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 12.5px;
+            font-weight: 600;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        .input-wrap {
+            position: relative;
+        }
+
+        .input-wrap .left-icon {
+            position: absolute;
+            top: 50%;
+            left: 15px;
+            transform: translateY(-50%);
+            color: var(--text-dim);
+            font-size: 14px;
+            transition: color 0.2s ease;
+            pointer-events: none;
+        }
+
+        .input-wrap:focus-within .left-icon {
+            color: var(--cyan);
+        }
+
+        .toggle-password {
+            position: absolute;
+            top: 50%;
+            right: 8px;
+            transform: translateY(-50%);
+            width: 34px;
+            height: 34px;
+            display: grid;
+            place-items: center;
+            border-radius: 9px;
+            color: var(--text-dim);
+            font-size: 14px;
+            cursor: pointer;
+            user-select: none;
+            transition: color 0.2s ease, background 0.2s ease;
+        }
+
+        .toggle-password:hover,
+        .toggle-password:focus-visible {
+            color: var(--text);
+            background: rgba(148, 163, 184, 0.12);
+            outline: none;
+        }
+
+        .form-input {
+            width: 100%;
+            border: 1px solid var(--border-strong);
+            border-radius: 12px;
+            padding: 14px 14px 14px 44px;
+            font-family: var(--font);
+            font-size: 15px;
+            color: var(--text);
+            background: rgba(2, 6, 23, 0.6);
+            outline: none;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+        }
+
+        .form-input::placeholder {
+            color: var(--text-dim);
+        }
+
+        .form-input.password-input {
+            padding-right: 48px;
+        }
+
+        .form-input:hover {
+            border-color: rgba(148, 163, 184, 0.38);
+        }
+
+        .form-input:focus {
+            border-color: var(--cyan);
+            background: rgba(2, 6, 23, 0.85);
+            box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.14);
+        }
+
+        /* Keep autofill readable on the dark theme */
+        .form-input:-webkit-autofill {
+            -webkit-text-fill-color: var(--text);
+            -webkit-box-shadow: 0 0 0 1000px #0b1324 inset;
+            caret-color: var(--text);
+        }
+
+        .btn-login {
+            width: 100%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            border: none;
+            border-radius: 12px;
+            padding: 15px 18px;
+            margin-top: 8px;
+            background: linear-gradient(135deg, #06b6d4, #3b82f6 60%, #6366f1);
+            background-size: 160% 100%;
+            color: white;
+            font-family: var(--font);
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, background-position 0.4s ease;
+        }
+
+        .btn-login:hover {
+            transform: translateY(-1px);
+            background-position: 100% 0;
+            box-shadow: 0 14px 30px rgba(59, 130, 246, 0.35);
+        }
+
+        .btn-login:active {
+            transform: translateY(0);
+        }
+
+        .btn-login:focus-visible {
+            outline: 2px solid var(--cyan);
+            outline-offset: 3px;
+        }
+
+        .btn-login i {
+            transition: transform 0.2s ease;
+        }
+
+        .btn-login:hover i {
+            transform: translateX(3px);
+        }
+
+        .security-row {
+            margin-top: 22px;
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .security-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: rgba(2, 6, 23, 0.45);
+            color: var(--text-muted);
+            font-size: 11.5px;
+            font-weight: 500;
+        }
+
+        .security-chip i {
+            color: var(--green);
+            font-size: 11px;
+        }
+
+        .footer-note {
+            margin-top: 16px;
+            text-align: center;
+            font-size: 12.5px;
+            color: var(--text-dim);
+        }
+
+        /* ---------- Motion ---------- */
+        @keyframes sweep {
+            to { transform: rotate(360deg); }
+        }
+
+        @keyframes rise {
+            from { opacity: 0; transform: translateY(14px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-4px); }
+            75% { transform: translateX(4px); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation: none !important;
+                transition: none !important;
+            }
+        }
+
+        /* ---------- Responsive ---------- */
+        @media (max-width: 960px) {
+            .page {
+                grid-template-columns: 1fr;
+                max-width: 560px;
+            }
+
+            .login-card {
+                order: -1;
+            }
+
+            .intro-card {
+                padding: 32px 28px;
+            }
+        }
+
+        @media (max-width: 560px) {
+            body {
+                padding: 16px 12px;
+                align-items: flex-start;
+            }
+
+            .feature-list {
+                grid-template-columns: 1fr;
+            }
+
+            .login-card {
+                padding: 32px 22px;
+            }
+
+            .intro-card {
+                padding: 28px 22px;
+            }
+
+            .pipeline {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-grid" aria-hidden="true"></div>
+    <div class="bg-glow" aria-hidden="true"></div>
+
+    <div class="page">
+        <section class="intro-card">
+            <div class="radar" aria-hidden="true"></div>
+
+            <div class="brand">
+                <span class="brand-mark"><i class="fas fa-shield-halved"></i></span>
+                AIoT Smart Space
+            </div>
+
+            <p class="eyebrow">Advanced Intrusion &amp; Fire Detection</p>
+            <h1 class="intro-title">Intelligent protection for every <span class="grad">smart space</span>.</h1>
+            <p class="intro-desc">
+                A real-time AIoT security platform that combines camera-based Vision AI with
+                edge sensors over MQTT Cloud to detect intrusions, fire and smoke &mdash;
+                with role-based access for safe, centralized control.
+            </p>
+
+            <div class="feature-list">
+                <div class="feature-item">
+                    <div class="feature-icon fi-cyan">
+                        <i class="fas fa-eye"></i>
+                    </div>
+                    <div class="feature-text">
+                        <strong>YOLO Vision AI</strong>
+                        <span>Real-time person, fire and smoke detection on the camera stream.</span>
+                    </div>
+                </div>
+
+                <div class="feature-item">
+                    <div class="feature-icon fi-rose">
+                        <i class="fas fa-fire-flame-curved"></i>
+                    </div>
+                    <div class="feature-text">
+                        <strong>Sensor Fusion</strong>
+                        <span>Cross-validates AI with radar presence, MQ-135 gas and temperature data.</span>
+                    </div>
+                </div>
+
+                <div class="feature-item">
+                    <div class="feature-icon fi-violet">
+                        <i class="fas fa-cloud"></i>
+                    </div>
+                    <div class="feature-text">
+                        <strong>MQTT Cloud &amp; Firebase</strong>
+                        <span>ESP32 edge nodes stream telemetry from any network with Internet access.</span>
+                    </div>
+                </div>
+
+                <div class="feature-item">
+                    <div class="feature-icon fi-green">
+                        <i class="fas fa-user-shield"></i>
+                    </div>
+                    <div class="feature-text">
+                        <strong>Role-Based Access</strong>
+                        <span>Admins control the alarm system; users have monitor-only access.</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pipeline" aria-label="System data pipeline">
+                <span class="pipeline-step"><i class="fas fa-microchip"></i> ESP32 Edge</span>
+                <i class="fas fa-chevron-right pipeline-arrow"></i>
+                <span class="pipeline-step"><i class="fas fa-tower-broadcast"></i> MQTT Cloud</span>
+                <i class="fas fa-chevron-right pipeline-arrow"></i>
+                <span class="pipeline-step"><i class="fas fa-brain"></i> Flask + YOLO</span>
+                <i class="fas fa-chevron-right pipeline-arrow"></i>
+                <span class="pipeline-step"><i class="fas fa-gauge-high"></i> Dashboard</span>
+            </div>
+        </section>
+
+        <section class="login-card">
+            <div class="login-logo" aria-hidden="true">
+                <i class="fas fa-shield-halved"></i>
+            </div>
+
+            <div class="login-header">
+                <h2>Welcome back</h2>
+                <p>Sign in to access the AIoT Smart Space security console.</p>
+            </div>
+
+            {% with messages = get_flashed_messages() %}
+                {% if messages %}
+                    {% for message in messages %}
+                        <div class="flash" role="alert">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <form method="POST" action="/login">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+
+                <div class="form-group">
+                    <label class="form-label" for="username">Username</label>
+                    <div class="input-wrap">
+                        <i class="fas fa-user left-icon"></i>
+                        <input class="form-input" type="text" id="username" name="username" placeholder="Enter your username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="password">Password</label>
+                    <div class="input-wrap">
+                        <i class="fas fa-lock left-icon"></i>
+                        <input class="form-input password-input" type="password" id="password" name="password" placeholder="Enter your password" autocomplete="current-password" required>
+                        <i class="fas fa-eye toggle-password" id="togglePassword" role="button" tabindex="0" aria-label="Show or hide password"></i>
+                    </div>
+                </div>
+
+                <button class="btn-login" type="submit">Sign in <i class="fas fa-arrow-right"></i></button>
+            </form>
+
+            <div class="security-row">
+                <span class="security-chip"><i class="fas fa-lock"></i> CSRF protected</span>
+                <span class="security-chip"><i class="fas fa-user-lock"></i> Role-based access</span>
+                <span class="security-chip"><i class="fas fa-globe"></i> MQTT Cloud</span>
+            </div>
+
+            <div class="footer-note">
+                The system runs globally through an MQTT Cloud Broker.
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const togglePassword = document.getElementById("togglePassword");
+        const passwordInput = document.getElementById("password");
+
+        togglePassword.addEventListener("click", function () {
+            const isPassword = passwordInput.getAttribute("type") === "password";
+            passwordInput.setAttribute("type", isPassword ? "text" : "password");
+            this.classList.toggle("fa-eye");
+            this.classList.toggle("fa-eye-slash");
+        });
+    </script>
+    <script>
+        // UI-only enhancement: allow keyboard users to toggle password visibility.
+        document.getElementById("togglePassword").addEventListener("keydown", function (e) {
+            if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                this.click();
+            }
+        });
+    </script>
+</body>
+</html>

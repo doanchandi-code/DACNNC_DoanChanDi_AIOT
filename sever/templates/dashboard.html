@@ -1,0 +1,1904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="theme-color" content="#060b16">
+    <title>AIoT Smart Space · Security Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        :root {
+            --bg: #060b16;
+            --surface: rgba(13, 20, 38, 0.78);
+            --surface-2: rgba(22, 32, 54, 0.62);
+            --surface-3: rgba(2, 6, 23, 0.55);
+            --border: rgba(148, 163, 184, 0.13);
+            --border-strong: rgba(148, 163, 184, 0.24);
+            --text: #e2e8f0;
+            --text-strong: #f8fafc;
+            --text-muted: #94a3b8;
+            --text-dim: #64748b;
+            --cyan: #22d3ee;
+            --blue: #3b82f6;
+            --violet: #8b5cf6;
+
+            /* Semantic state colors (used by JS-assigned classes) */
+            --c-normal: #34d399;
+            --c-warning: #fb923c;
+            --c-danger: #fb7185;
+            --c-unavailable: #fcd34d;
+            --c-neutral: #cbd5e1;
+
+            --radius-xl: 22px;
+            --radius-lg: 16px;
+            --radius-md: 12px;
+            --shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+            --font: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+            --mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: var(--font);
+            color: var(--text);
+            /* The dashboard script sets body.style.backgroundColor per state (light colors).
+               !important keeps the dark theme; state is visualised via the ambient layer below. */
+            background-color: var(--bg) !important;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+
+        /* ---------- Ambient background ---------- */
+        .bg-grid,
+        .bg-glow {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .bg-grid {
+            background-image:
+                linear-gradient(rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
+            background-size: 46px 46px;
+            mask-image: linear-gradient(180deg, #000 0%, transparent 85%);
+            -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 85%);
+        }
+
+        .bg-glow {
+            background:
+                radial-gradient(700px circle at 8% 0%, rgba(34, 211, 238, 0.12), transparent 60%),
+                radial-gradient(600px circle at 100% 30%, rgba(139, 92, 246, 0.11), transparent 60%);
+            transition: background 0.6s ease;
+        }
+
+        body:has(#status.danger) .bg-glow {
+            background:
+                radial-gradient(900px circle at 50% -10%, rgba(244, 63, 94, 0.22), transparent 60%),
+                radial-gradient(600px circle at 100% 100%, rgba(244, 63, 94, 0.10), transparent 60%);
+        }
+
+        body:has(#status.warning) .bg-glow,
+        body:has(#status.unavailable) .bg-glow {
+            background:
+                radial-gradient(800px circle at 50% -10%, rgba(251, 191, 36, 0.13), transparent 60%),
+                radial-gradient(600px circle at 100% 30%, rgba(139, 92, 246, 0.08), transparent 60%);
+        }
+
+        /* ---------- Header ---------- */
+        .header {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            padding: 14px 28px;
+            background: rgba(6, 11, 22, 0.78);
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-width: 0;
+        }
+
+        .logo {
+            width: 44px;
+            height: 44px;
+            flex-shrink: 0;
+            border-radius: 13px;
+            display: grid;
+            place-items: center;
+            font-size: 19px;
+            color: #04121c;
+            background: linear-gradient(135deg, var(--cyan), var(--blue));
+            box-shadow: 0 8px 24px rgba(34, 211, 238, 0.25);
+        }
+
+        .header-left h2 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 800;
+            letter-spacing: -0.3px;
+            color: var(--text-strong);
+            white-space: nowrap;
+        }
+
+        .header-left p {
+            margin: 3px 0 0;
+            font-size: 12.5px;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        .header-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            height: 38px;
+            padding: 0 12px;
+            border-radius: 10px;
+            background: var(--surface-3);
+            border: 1px solid var(--border);
+            font-family: var(--mono);
+            font-size: 12.5px;
+            color: var(--text-muted);
+        }
+
+        .link-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--c-unavailable);
+            box-shadow: 0 0 0 3px rgba(252, 211, 77, 0.15);
+        }
+
+        body:has(#mqttStatus.normal) .link-dot {
+            background: var(--c-normal);
+            box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.18);
+            animation: pulse-dot 2s ease-in-out infinite;
+        }
+
+        body:has(#mqttStatus.danger) .link-dot {
+            background: var(--c-danger);
+            box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.18);
+        }
+
+        .user-chip {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            height: 44px;
+            padding: 0 12px 0 6px;
+            border-radius: 12px;
+            background: var(--surface-3);
+            border: 1px solid var(--border);
+        }
+
+        .avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
+            display: grid;
+            place-items: center;
+            background: rgba(139, 92, 246, 0.18);
+            color: #c4b5fd;
+            font-size: 13px;
+        }
+
+        .user-meta {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.2;
+        }
+
+        .user-name {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-strong);
+            max-width: 160px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .role-badge {
+            margin-top: 2px;
+            font-family: var(--mono);
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            text-transform: uppercase;
+            color: var(--cyan);
+        }
+
+        .logout-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            height: 44px;
+            padding: 0 14px;
+            border-radius: 12px;
+            border: 1px solid rgba(251, 113, 133, 0.28);
+            background: rgba(251, 113, 133, 0.08);
+            color: #fecdd3;
+            text-decoration: none;
+            font-size: 13.5px;
+            font-weight: 600;
+            transition: background 0.2s ease, border-color 0.2s ease;
+        }
+
+        .logout-link:hover,
+        .logout-link:focus-visible {
+            background: rgba(251, 113, 133, 0.16);
+            border-color: rgba(251, 113, 133, 0.5);
+            outline: none;
+        }
+
+        /* ---------- Page layout ---------- */
+        .page {
+            position: relative;
+            z-index: 1;
+            max-width: 1480px;
+            margin: 0 auto;
+            padding: 24px 28px 32px;
+        }
+
+        .card,
+        .mini-card,
+        .status-hero {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-xl);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+        }
+
+        /* ---------- Status hero ---------- */
+        .status-hero {
+            position: relative;
+            overflow: hidden;
+            display: grid;
+            grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+            gap: 22px;
+            align-items: center;
+            padding: 22px 24px;
+            margin-bottom: 20px;
+            transition: border-color 0.4s ease, box-shadow 0.4s ease;
+        }
+
+        .status-hero::before {
+            content: "";
+            position: absolute;
+            inset: 0 auto 0 0;
+            width: 4px;
+            background: var(--hero-accent, var(--c-unavailable));
+            box-shadow: 0 0 24px var(--hero-accent, var(--c-unavailable));
+        }
+
+        .status-hero:has(#status.normal)      { --hero-accent: var(--c-normal); }
+        .status-hero:has(#status.warning)     { --hero-accent: var(--c-warning); }
+        .status-hero:has(#status.unavailable) { --hero-accent: var(--c-unavailable); }
+        .status-hero:has(#status.danger) {
+            --hero-accent: var(--c-danger);
+            border-color: rgba(251, 113, 133, 0.45);
+            animation: alert-glow 1.6s ease-in-out infinite;
+        }
+
+        .status-main {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            min-width: 0;
+        }
+
+        .status-icon {
+            position: relative;
+            width: 64px;
+            height: 64px;
+            flex-shrink: 0;
+            border-radius: 18px;
+            display: grid;
+            place-items: center;
+            font-size: 26px;
+            color: var(--hero-accent, var(--c-unavailable));
+            background: color-mix(in srgb, var(--hero-accent, #fcd34d) 14%, transparent);
+            border: 1px solid color-mix(in srgb, var(--hero-accent, #fcd34d) 35%, transparent);
+        }
+
+        /* Icon glyph follows the system state (Font Awesome unicode) */
+        .status-icon::before {
+            font-family: "Font Awesome 6 Free";
+            font-weight: 900;
+            content: "\f7c0"; /* satellite-dish: waiting / unavailable */
+        }
+
+        .status-hero:has(#status.normal) .status-icon::before  { content: "\f3ed"; } /* shield-halved */
+        .status-hero:has(#status.warning) .status-icon::before { content: "\f071"; } /* triangle-exclamation */
+        .status-hero:has(#status.danger) .status-icon::before  { content: "\f06d"; } /* fire */
+
+        .status-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 6px;
+            font-family: var(--mono);
+            font-size: 11.5px;
+            font-weight: 700;
+            letter-spacing: 1.6px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        .status-value {
+            font-size: clamp(19px, 2.1vw, 27px);
+            font-weight: 800;
+            line-height: 1.25;
+            letter-spacing: -0.3px;
+            color: var(--c-normal);
+            overflow-wrap: anywhere;
+        }
+
+        .state-note {
+            margin: 8px 0 0;
+            font-size: 13.5px;
+            line-height: 1.55;
+            color: var(--text-muted);
+        }
+
+        /* Multi-Level Fire Warning indicator */
+        .level-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 12px;
+        }
+
+        .level-step {
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: var(--surface-3);
+            font-family: var(--mono);
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            transition: all 0.3s ease;
+        }
+
+        .level-strip[data-level="NORMAL"] [data-step="NORMAL"] {
+            color: var(--c-normal);
+            border-color: rgba(52, 211, 153, 0.5);
+            background: rgba(52, 211, 153, 0.1);
+        }
+
+        .level-strip[data-level="WARNING"] [data-step="WARNING"] {
+            color: var(--c-warning);
+            border-color: rgba(251, 146, 60, 0.55);
+            background: rgba(251, 146, 60, 0.12);
+        }
+
+        .level-strip[data-level="ALERT"] [data-step="ALERT"],
+        .level-strip[data-level="CONFIRMED"] [data-step="CONFIRMED"] {
+            color: #fff;
+            border-color: rgba(251, 113, 133, 0.7);
+            background: rgba(244, 63, 94, 0.35);
+            box-shadow: 0 0 16px rgba(244, 63, 94, 0.35);
+        }
+
+        .status-kpis {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .connection-item,
+        .state-detail-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+            padding: 12px 14px;
+            border-radius: var(--radius-md);
+            background: var(--surface-3);
+            border: 1px solid var(--border);
+            transition: border-color 0.3s ease, background 0.3s ease;
+        }
+
+        .connection-item:has(.connection-value.danger),
+        .state-detail-item:has(.connection-value.danger) {
+            border-color: rgba(251, 113, 133, 0.4);
+            background: rgba(251, 113, 133, 0.06);
+        }
+
+        .connection-item:has(.connection-value.warning),
+        .state-detail-item:has(.connection-value.warning) {
+            border-color: rgba(251, 146, 60, 0.38);
+        }
+
+        .connection-item:has(.connection-value.normal),
+        .state-detail-item:has(.connection-value.normal) {
+            border-color: rgba(52, 211, 153, 0.28);
+        }
+
+        .kpi-icon {
+            width: 34px;
+            height: 34px;
+            flex-shrink: 0;
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            font-size: 14px;
+            background: rgba(34, 211, 238, 0.1);
+            color: #67e8f9;
+        }
+
+        .kpi-icon.violet { background: rgba(139, 92, 246, 0.14); color: #c4b5fd; }
+        .kpi-icon.rose   { background: rgba(251, 113, 133, 0.12); color: #fda4af; }
+        .kpi-icon.green  { background: rgba(52, 211, 153, 0.12); color: #6ee7b7; }
+
+        .kpi-body {
+            min-width: 0;
+        }
+
+        .connection-label,
+        .state-detail-item .sensor-label {
+            margin: 0 0 3px;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            color: var(--text-dim);
+        }
+
+        .connection-value {
+            font-family: var(--mono);
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-strong);
+            overflow-wrap: anywhere;
+        }
+
+        /* ---------- Main grid ---------- */
+        .top-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            padding: 22px;
+            min-width: 0;
+        }
+
+        .card-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .card h3 {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 0 0 4px;
+            font-size: 17px;
+            font-weight: 700;
+            color: var(--text-strong);
+        }
+
+        .card h3 i {
+            color: var(--cyan);
+            font-size: 15px;
+        }
+
+        .card-sub {
+            margin: 0;
+            color: var(--text-muted);
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .tag {
+            flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            border-radius: 999px;
+            font-family: var(--mono);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            color: #a5f3fc;
+            background: rgba(34, 211, 238, 0.08);
+            border: 1px solid rgba(34, 211, 238, 0.22);
+        }
+
+        /* ---------- Video ---------- */
+        .video-box {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            min-height: 220px;
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background:
+                radial-gradient(circle at center, rgba(34, 211, 238, 0.06), transparent 60%),
+                #02050d;
+            border: 1px solid var(--border);
+        }
+
+        .video-box::before {
+            content: "Waiting for camera stream…";
+            position: absolute;
+            font-family: var(--mono);
+            font-size: 12px;
+            letter-spacing: 1px;
+            color: var(--text-dim);
+            z-index: 0;
+        }
+
+        .video-box img {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+            color: var(--text-dim);
+            font-size: 12px;
+        }
+
+        .hud {
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        .hud-corner {
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            border: 2px solid rgba(34, 211, 238, 0.7);
+        }
+
+        .hud-corner.tl { top: 12px; left: 12px; border-right: 0; border-bottom: 0; border-top-left-radius: 6px; }
+        .hud-corner.tr { top: 12px; right: 12px; border-left: 0; border-bottom: 0; border-top-right-radius: 6px; }
+        .hud-corner.bl { bottom: 12px; left: 12px; border-right: 0; border-top: 0; border-bottom-left-radius: 6px; }
+        .hud-corner.br { bottom: 12px; right: 12px; border-left: 0; border-top: 0; border-bottom-right-radius: 6px; }
+
+        .hud-label {
+            position: absolute;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 5px 9px;
+            border-radius: 7px;
+            background: rgba(2, 6, 23, 0.7);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            font-family: var(--mono);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            color: #e2e8f0;
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+        }
+
+        .hud-label.top-left { top: 18px; left: 40px; }
+        .hud-label.bottom-right { bottom: 18px; right: 40px; }
+
+        .rec-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #f43f5e;
+            animation: pulse-dot 1.4s ease-in-out infinite;
+        }
+
+        .scanline {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 70px;
+            background: linear-gradient(180deg, transparent, rgba(34, 211, 238, 0.07), transparent);
+            animation: scan 4.5s linear infinite;
+        }
+
+        /* ---------- AI analysis ---------- */
+        .ai-section { margin-top: 18px; }
+
+        .ai-heading {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0 0 12px;
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-strong);
+        }
+
+        .ai-heading i { color: #c4b5fd; }
+
+        .ai-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .ai-item {
+            position: relative;
+            overflow: hidden;
+            min-width: 0;
+            padding: 14px;
+            border-radius: var(--radius-md);
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            transition: border-color 0.3s ease, box-shadow 0.3s ease, background 0.3s ease;
+        }
+
+        .ai-item::after {
+            content: "";
+            position: absolute;
+            inset: auto 0 0 0;
+            height: 2px;
+            background: var(--ai-accent, transparent);
+            transition: background 0.3s ease;
+        }
+
+        .ai-item:has(.ai-result.normal)      { --ai-accent: rgba(52, 211, 153, 0.6); }
+        .ai-item:has(.ai-result.unavailable) { --ai-accent: rgba(252, 211, 77, 0.45); }
+        .ai-item:has(.ai-result.warning) {
+            --ai-accent: var(--c-warning);
+            border-color: rgba(251, 146, 60, 0.45);
+            background: rgba(251, 146, 60, 0.07);
+        }
+        .ai-item:has(.ai-result.danger) {
+            --ai-accent: var(--c-danger);
+            border-color: rgba(251, 113, 133, 0.55);
+            background: rgba(251, 113, 133, 0.09);
+            box-shadow: 0 0 28px rgba(244, 63, 94, 0.2);
+        }
+
+        .ai-name {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        .ai-name i {
+            width: 26px;
+            height: 26px;
+            border-radius: 8px;
+            display: grid;
+            place-items: center;
+            font-size: 12px;
+        }
+
+        .ai-name .i-person { background: rgba(34, 211, 238, 0.12); color: #67e8f9; }
+        .ai-name .i-fire   { background: rgba(251, 113, 133, 0.14); color: #fda4af; }
+        .ai-name .i-smoke  { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
+
+        .ai-result {
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: 0.2px;
+            overflow-wrap: anywhere;
+        }
+
+        .ai-confidence {
+            margin-top: 6px;
+            font-family: var(--mono);
+            font-size: 11.5px;
+            color: var(--text-dim);
+        }
+
+        .info-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 14px;
+        }
+
+        .info-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 11px;
+            border-radius: 9px;
+            background: var(--surface-3);
+            border: 1px solid var(--border);
+            font-family: var(--mono);
+            font-size: 11.5px;
+            color: var(--text-muted);
+        }
+
+        .info-chip i { color: var(--cyan); font-size: 11px; }
+
+        .helper-text {
+            display: flex;
+            gap: 8px;
+            align-items: flex-start;
+            margin: 12px 0 0;
+            color: var(--text-dim);
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        /* ---------- Sensors ---------- */
+        .sensor-card {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sensor-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .sensor-item {
+            position: relative;
+            min-width: 0;
+            padding: 16px;
+            border-radius: var(--radius-lg);
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            transition: transform 0.25s ease, border-color 0.25s ease;
+        }
+
+        .sensor-item:hover {
+            transform: translateY(-2px);
+            border-color: var(--border-strong);
+        }
+
+        .sensor-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 11px;
+            display: grid;
+            place-items: center;
+            margin-bottom: 12px;
+            font-size: 15px;
+        }
+
+        .s-temp   { background: rgba(251, 146, 60, 0.13); color: #fdba74; }
+        .s-air    { background: rgba(34, 211, 238, 0.12); color: #67e8f9; }
+        .s-motion { background: rgba(139, 92, 246, 0.15); color: #c4b5fd; }
+        .s-risk   { background: rgba(251, 113, 133, 0.13); color: #fda4af; }
+
+        .sensor-label {
+            margin-bottom: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        .sensor-value {
+            font-family: var(--mono);
+            font-size: clamp(17px, 1.6vw, 22px);
+            font-weight: 700;
+            color: var(--text-strong);
+            overflow-wrap: anywhere;
+            line-height: 1.3;
+        }
+
+        .gas-note {
+            margin: 14px 0 16px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: rgba(252, 211, 77, 0.06);
+            border: 1px dashed rgba(252, 211, 77, 0.25);
+            color: #fde68a;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .control-box {
+            margin-top: auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 16px;
+            border-radius: var(--radius-lg);
+            background:
+                linear-gradient(135deg, rgba(251, 113, 133, 0.08), rgba(139, 92, 246, 0.06));
+            border: 1px solid var(--border-strong);
+        }
+
+        .control-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .control-icon {
+            width: 40px;
+            height: 40px;
+            flex-shrink: 0;
+            border-radius: 12px;
+            display: grid;
+            place-items: center;
+            background: rgba(251, 113, 133, 0.14);
+            color: #fda4af;
+            font-size: 16px;
+        }
+
+        .control-title {
+            font-size: 14.5px;
+            font-weight: 700;
+            color: var(--text-strong);
+        }
+
+        .control-sub {
+            margin-top: 2px;
+            font-size: 12px;
+            color: var(--text-dim);
+        }
+
+        .btn {
+            flex-shrink: 0;
+            min-width: 140px;
+            border: 1px solid transparent;
+            border-radius: 11px;
+            padding: 11px 18px;
+            color: white;
+            font-family: var(--mono);
+            font-size: 12.5px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            cursor: pointer;
+            transition: background 0.3s, transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+        }
+
+        .btn:not(:disabled):hover {
+            transform: translateY(-1px);
+            filter: brightness(1.08);
+        }
+
+        .btn:focus-visible {
+            outline: 2px solid var(--cyan);
+            outline-offset: 3px;
+        }
+
+        .btn-on {
+            background: linear-gradient(135deg, #059669, #10b981);
+            box-shadow: 0 8px 22px rgba(16, 185, 129, 0.28);
+        }
+
+        .btn-off {
+            background: linear-gradient(135deg, #e11d48, #f43f5e);
+            box-shadow: 0 8px 22px rgba(244, 63, 94, 0.28);
+        }
+
+        .btn-disabled {
+            background: rgba(100, 116, 139, 0.22);
+            border-color: rgba(148, 163, 184, 0.25);
+            color: var(--text-muted);
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        /* ---------- Bottom info cards ---------- */
+        .bottom-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 20px;
+        }
+
+        .mini-card {
+            padding: 20px;
+            transition: transform 0.25s ease, border-color 0.25s ease;
+        }
+
+        .mini-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--border-strong);
+        }
+
+        .mini-card h4 {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 0 0 10px;
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--text-strong);
+        }
+
+        .mini-card h4 i {
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            font-size: 13px;
+            background: rgba(34, 211, 238, 0.1);
+            color: #67e8f9;
+        }
+
+        .mini-card:nth-child(2) h4 i { background: rgba(251, 113, 133, 0.12); color: #fda4af; }
+        .mini-card:nth-child(3) h4 i { background: rgba(139, 92, 246, 0.14); color: #c4b5fd; }
+
+        .mini-text {
+            font-size: 13.5px;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        .footer {
+            margin-top: 26px;
+            padding-top: 18px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            font-size: 12px;
+            color: var(--text-dim);
+        }
+
+        /* ---------- Semantic state classes (assigned by dashboard JS) ---------- */
+        .danger      { color: var(--c-danger) !important; }
+        .warning     { color: var(--c-warning) !important; }
+        .normal      { color: var(--c-normal) !important; }
+        .unavailable { color: var(--c-unavailable) !important; }
+        .neutral     { color: var(--c-neutral) !important; }
+
+        /* ---------- Motion ---------- */
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.45; }
+        }
+
+        @keyframes alert-glow {
+            0%, 100% { box-shadow: var(--shadow), 0 0 0 0 rgba(244, 63, 94, 0); }
+            50% { box-shadow: var(--shadow), 0 0 36px 2px rgba(244, 63, 94, 0.28); }
+        }
+
+        @keyframes scan {
+            from { top: -70px; }
+            to { top: 100%; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation: none !important;
+                transition: none !important;
+            }
+        }
+
+        /* ---------- Responsive ---------- */
+        @media (max-width: 1200px) {
+            .status-hero {
+                grid-template-columns: 1fr;
+            }
+
+            .status-kpis {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 992px) {
+            .top-grid,
+            .bottom-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .status-kpis {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .header-left p,
+            .header-pill.clock {
+                display: none;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .page { padding: 14px 12px 24px; }
+            .header { padding: 10px 12px; }
+            .logo { width: 38px; height: 38px; font-size: 16px; }
+            .header-left h2 { font-size: 15.5px; }
+            .user-meta,
+            .logout-link span,
+            .header-pill.link { display: none; }
+            .user-chip { padding: 0 6px; }
+            .logout-link { padding: 0 13px; }
+
+            .status-hero { padding: 18px 16px 18px 20px; }
+            .status-main { align-items: flex-start; }
+            .status-icon { width: 50px; height: 50px; font-size: 20px; border-radius: 14px; }
+            .status-kpis,
+            .ai-grid { grid-template-columns: 1fr; }
+
+            .card { padding: 16px; }
+            .card-head .tag { display: none; }
+            .hud-label.bottom-right { display: none; }
+
+            .control-box {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .btn { width: 100%; }
+        }
+
+        @media (max-width: 380px) {
+            .sensor-grid { grid-template-columns: 1fr; }
+        }
+
+        /* Phase 4 Event History */
+        .event-history-card { margin-bottom:20px; }
+        .event-history-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:10px; }
+        .event-item { display:flex; gap:12px; border:1px solid var(--border); padding:12px;
+            border-radius:12px; background:var(--surface-3); align-items:flex-start; }
+        .event-thumb { width:92px; height:78px; object-fit:cover; flex-shrink:0; border-radius:9px;
+            background:#101829; border:1px solid var(--border); }
+        .event-empty-thumb { display:grid; place-items:center; color:var(--text-dim); font-size:12px; }
+        .event-content { min-width:0; flex:1; }
+        .event-title { font-weight:700; font-size:13px; margin:0 0 4px; overflow-wrap:anywhere; }
+        .event-meta { font-size:11px; color:var(--text-muted); line-height:1.6; overflow-wrap:anywhere; }
+        .event-level { font:700 11px var(--mono); padding:3px 6px; border-radius:6px; }
+        .event-level.WARNING { color:var(--c-warning); background:rgba(251,146,60,.12); }
+        .event-level.ALERT,.event-level.CONFIRMED { color:var(--c-danger); background:rgba(251,113,133,.13); }
+        .event-info { color:var(--text-muted); font-size:12px; margin-top:0; }
+        .event-test-btn { border:1px solid var(--border-strong); border-radius:9px; background:var(--surface-2);
+            color:var(--text); padding:9px 12px; cursor:pointer; }
+        .event-test-btn:hover { border-color:var(--cyan); }
+        .event-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+        .event-clear-btn { border-color:rgba(251,113,133,.45); color:#fecdd3; background:rgba(251,113,133,.08); }
+        .event-clear-btn:hover:not(:disabled) { border-color:var(--c-danger); background:rgba(251,113,133,.16); }
+        .event-clear-btn:disabled { opacity:.5; cursor:wait; }
+        .event-clear-feedback { margin:8px 0 0; font-size:12px; color:var(--text-muted); }
+        .event-clear-feedback.error { color:var(--c-danger); }
+        .event-clear-feedback.success { color:var(--c-normal); }
+
+        /* Camera-only Smart Security extension (independent of fire detection). */
+        .security-tools { margin-top: 14px; padding: 15px; border-radius: var(--radius-lg);
+            border: 1px solid var(--border-strong); background: var(--surface-3); }
+        .security-tools-header { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; align-items:center; margin-bottom:10px; }
+        .security-tools h4 { margin:0; font-size:14px; color:var(--text-strong); }
+        .security-actions { display:flex; gap:8px; flex-wrap:wrap; margin:12px 0 6px; }
+        .security-actions button { border:1px solid var(--border-strong); background:var(--surface-2);
+            color:var(--text); padding:9px 12px; border-radius:10px; cursor:pointer; font:600 12px var(--font); }
+        .security-actions button:hover:not(:disabled) { border-color:var(--cyan); }
+        .security-actions button:disabled { cursor:not-allowed; opacity:.45; }
+        .security-actions button.security-armed { border-color:rgba(251,113,133,.75); color:#fecdd3; background:rgba(251,113,133,.14); }
+        #zoneCanvas { position:absolute; z-index:5; inset:0; width:100%; height:100%; pointer-events:none; touch-action:none; }
+        #zoneCanvas.zone-editing { pointer-events:auto; cursor:crosshair; background:rgba(3,7,18,.12); }
+        .security-readout { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; }
+        .security-stat { padding:11px 12px; border-radius:12px; border:1px solid var(--border);
+            background:var(--surface-2); min-width:0; }
+        .security-stat-label { display:block; font-size:11px; font-weight:600;
+            color:var(--text-muted); margin-bottom:7px; }
+        .security-stat strong { display:block; font:700 19px var(--mono); color:var(--cyan);
+            overflow-wrap:anywhere; }
+        .security-stat strong.security-status { font-size:12px; line-height:1.6; color:var(--c-normal); }
+        .security-stat strong.security-alert { color:var(--c-danger); }
+        .security-stat strong.security-offline { color:var(--c-unavailable); }
+        @media (max-width:850px) { .security-readout { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+        #zoneFeedback { font-size:12px; line-height:1.5; color:var(--text-muted); margin:8px 0 0; }
+    </style>
+</head>
+<body>
+    <div class="bg-grid" aria-hidden="true"></div>
+    <div class="bg-glow" aria-hidden="true"></div>
+
+    <header class="header">
+        <div class="header-left">
+            <div class="logo" aria-hidden="true"><i class="fas fa-shield-halved"></i></div>
+            <div style="min-width: 0">
+                <h2>AIoT Smart Space</h2>
+                <p>Advanced Intrusion &amp; Fire Detection System — real-time monitoring via MQTT Cloud</p>
+            </div>
+        </div>
+
+        <div class="header-right">
+            <div class="header-pill link" title="MQTT link status">
+                <span class="link-dot"></span> MQTT
+            </div>
+            <div class="header-pill clock" title="Local time">
+                <i class="far fa-clock"></i><span id="uiClock">--:--:--</span>
+            </div>
+            <div class="user-chip">
+                <div class="avatar" aria-hidden="true"><i class="fas fa-user"></i></div>
+                <div class="user-meta">
+                    <span class="user-name">Hello, {{ current_user.display_name if current_user.is_authenticated else 'Guest' }}</span>
+                    <span class="role-badge">Role: {{ current_user.role if current_user.is_authenticated else 'None' }}</span>
+                </div>
+            </div>
+            <a class="logout-link" href="/logout" title="Sign out">
+                <i class="fas fa-right-from-bracket"></i><span>Sign out</span>
+            </a>
+        </div>
+    </header>
+
+    <main class="page">
+        <!-- Overall space status + connectivity -->
+        <section class="status-hero" aria-live="polite">
+            <div class="status-main">
+                <div class="status-icon" aria-hidden="true"></div>
+                <div style="min-width: 0">
+                    <div class="status-label">Space Status · Sensor Fusion</div>
+                    <div id="status" class="status-value unavailable">CHECKING</div>
+                    <p id="statusNote" class="state-note">Waiting for AI and sensor data.</p>
+                    <div id="fireLevel" class="level-strip" data-level="" aria-label="Multi-Level Fire Warning">
+                        <span class="level-step" data-step="NORMAL">Normal</span>
+                        <span class="level-step" data-step="WARNING">Warning</span>
+                        <span class="level-step" data-step="ALERT">Alert</span>
+                        <span class="level-step" data-step="CONFIRMED">Confirmed</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="status-kpis">
+                <div class="connection-item">
+                    <div class="kpi-icon"><i class="fas fa-tower-broadcast"></i></div>
+                    <div class="kpi-body">
+                        <div class="connection-label">MQTT Link</div>
+                        <div id="mqttStatus" class="connection-value">CHECKING</div>
+                    </div>
+                </div>
+
+                <div class="connection-item">
+                    <div class="kpi-icon violet"><i class="fas fa-clock-rotate-left"></i></div>
+                    <div class="kpi-body">
+                        <div class="connection-label">Last Update</div>
+                        <div id="lastUpdate" class="connection-value">--</div>
+                    </div>
+                </div>
+
+                <div class="state-detail-item">
+                    <div class="kpi-icon rose"><i class="fas fa-fire-flame-curved"></i></div>
+                    <div class="kpi-body">
+                        <div class="sensor-label">Fire Sensor Fusion</div>
+                        <div id="fireFusion" class="connection-value unavailable">NOT READY</div>
+                    </div>
+                </div>
+
+                <div class="state-detail-item">
+                    <div class="kpi-icon green"><i class="fas fa-microchip"></i></div>
+                    <div class="kpi-body">
+                        <div class="sensor-label">MQ-135 / Edge Node</div>
+                        <div id="edgeHealth" class="connection-value unavailable">NO DATA</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <div class="top-grid">
+            <!-- Camera + Vision AI -->
+            <section class="card">
+                <div class="card-head">
+                    <div>
+                        <h3><i class="fas fa-video"></i> Live Camera Surveillance</h3>
+                    </div>
+                    <span class="tag"><i class="fas fa-eye"></i> YOLO</span>
+                </div>
+
+                <div class="video-box" id="securityVideoBox">
+                    <img id="securityVideo" src="{{ url_for('video_feed') }}" alt="Camera Stream">
+                    <canvas id="zoneCanvas" aria-label="Draw a security zone"></canvas>
+                    <div class="hud" aria-hidden="true">
+                        <div class="scanline"></div>
+                        <span class="hud-corner tl"></span>
+                        <span class="hud-corner tr"></span>
+                        <span class="hud-corner bl"></span>
+                        <span class="hud-corner br"></span>
+                        <span class="hud-label top-left"><span class="rec-dot"></span> CAM-01</span>
+                        <span class="hud-label bottom-right">AI VISION · SMART SPACE</span>
+                    </div>
+                </div>
+
+
+                <div class="security-tools" id="securityTools">
+                    <div class="security-tools-header">
+                        <h4><i class="fas fa-shield-halved"></i> Smart Security · AI Tracking</h4>
+                        <span class="tag" id="securityArmedLabel">DISARMED</span>
+                    </div>
+                    <div class="security-readout" aria-live="polite">
+                        <div class="security-stat">
+                            <span class="security-stat-label">People Detected</span>
+                            <strong id="securityPeople">--</strong>
+                        </div>
+                        <div class="security-stat">
+                            <span class="security-stat-label">Inside Security Zone</span>
+                            <strong id="securityInside">--</strong>
+                        </div>
+                        <div class="security-stat">
+                            <span class="security-stat-label">Longest Stay</span>
+                            <strong id="securityDwell">--</strong>
+                        </div>
+                        <div class="security-stat">
+                            <span class="security-stat-label">Security Status</span>
+                            <strong class="security-status" id="securityStatus">WAITING</strong>
+                        </div>
+                    </div>
+                    {% if current_user.is_authenticated and current_user.role == 'admin' %}
+                    <div class="security-actions">
+                        <button type="button" id="zoneDrawBtn">Draw Zone</button>
+                        <button type="button" id="zoneClearBtn">Clear Zone</button>
+                        <button type="button" id="securityArmBtn">ARM Security</button>
+                    </div>
+                    {% endif %}
+                    <p id="zoneFeedback">Counts show people detected in the current camera view (not a lifetime total). Tracking IDs run in the background. No hardware siren is activated.</p>
+                </div>
+
+                <div class="ai-section">
+                    <h4 class="ai-heading"><i class="fas fa-brain"></i> Real-time AI Analysis</h4>
+                    <div class="ai-grid">
+                        <div class="ai-item">
+                            <div class="ai-name"><i class="fas fa-person i-person"></i> Person</div>
+                            <div id="personAI" class="ai-result neutral">NO DATA</div>
+                            <div id="personConfidence" class="ai-confidence">Confidence: --</div>
+                        </div>
+                        <div class="ai-item">
+                            <div class="ai-name"><i class="fas fa-fire-flame-curved i-fire"></i> Fire</div>
+                            <div id="fireAI" class="ai-result neutral">NO DATA</div>
+                            <div id="fireConfidence" class="ai-confidence">Confidence: --</div>
+                        </div>
+                        <div class="ai-item">
+                            <div class="ai-name"><i class="fas fa-smog i-smoke"></i> Smoke</div>
+                            <div id="smokeAI" class="ai-result neutral">NO DATA</div>
+                            <div id="smokeConfidence" class="ai-confidence">Confidence: --</div>
+                        </div>
+                    </div>
+                    <div class="info-row">
+                        <div class="info-chip"><i class="fas fa-camera"></i><span id="cameraHealth">Camera: CHECKING</span></div>
+                        <div class="info-chip"><i class="fas fa-cube"></i><span id="modelHealth">Fire/Smoke model: CHECKING</span></div>
+                        <div class="info-chip"><i class="fas fa-gauge-high"></i><span id="aiSpeed">FPS: -- · Inference: --</span></div>
+                    </div>
+                    <p class="helper-text"><i class="fas fa-circle-info"></i><span>AI results support detection only and do not replace certified fire alarm equipment.</span></p>
+                </div>
+            </section>
+
+            <!-- Environmental sensors + alarm control -->
+            <section class="card sensor-card">
+                <div class="card-head">
+                    <div>
+                        <h3><i class="fas fa-microchip"></i> Environmental Sensors</h3>
+                        <p class="card-sub">Telemetry continuously updated from the MQTT Broker</p>
+                    </div>
+                    <span class="tag"><i class="fas fa-wifi"></i> ESP32</span>
+                </div>
+
+                <div class="sensor-grid">
+                    <div class="sensor-item">
+                        <div class="sensor-icon s-temp"><i class="fas fa-temperature-half"></i></div>
+                        <div class="sensor-label">Temperature</div>
+                        <div id="temp" class="sensor-value">--</div>
+                    </div>
+
+                    <div class="sensor-item">
+                        <div class="sensor-icon s-air"><i class="fas fa-wind"></i></div>
+                        <div class="sensor-label">Air Quality</div>
+                        <div id="air" class="sensor-value">--</div>
+                    </div>
+
+                    <div class="sensor-item">
+                        <div class="sensor-icon s-motion"><i class="fas fa-person-walking"></i></div>
+                        <div class="sensor-label">Presence</div>
+                        <div id="motion" class="sensor-value">DISABLED</div>
+                    </div>
+
+                    <div class="sensor-item">
+                        <div class="sensor-icon s-risk"><i class="fas fa-chart-line"></i></div>
+                        <div class="sensor-label">Risk Index</div>
+                        <div id="risk" class="sensor-value">--</div>
+                    </div>
+                </div>
+
+                <p id="gasNote" class="helper-text gas-note">MQ-135 not calibrated: raw ADC values must not be used to conclude a fire.</p>
+
+                <div class="control-box">
+                    <div class="control-info">
+                        <div class="control-icon"><i class="fas fa-bell"></i></div>
+                        <div>
+                            <div class="control-title">Alarm Siren</div>
+                            <div class="control-sub">Admin-only control</div>
+                        </div>
+                    </div>
+
+                    {% if current_user.is_authenticated and current_user.role == "admin" %}
+                        <button id="btnAlarm" class="btn btn-disabled" disabled onclick="toggleAlarm()">CHECKING</button>
+                    {% else %}
+                        <button id="btnAlarm" class="btn btn-disabled" disabled>ADMIN ONLY</button>
+                    {% endif %}
+                </div>
+            </section>
+        </div>
+
+        <!-- Phase 4: event evidence is only accessible to authenticated Admin -->
+        {% if current_user.role == 'admin' %}
+        <section class="card event-history-card" aria-label="Event History">
+            <div class="card-head">
+                <div>
+                    <h3><i class="fas fa-clock-rotate-left"></i> Security &amp; Fire Event History</h3>
+                    <p class="card-sub">State transitions are recorded once per episode; level escalation creates an additional event.</p>
+                </div>
+                {% if current_user.role == 'admin' %}
+                <div class="event-actions">
+                    <button id="eventTestBtn" class="event-test-btn" type="button" hidden>Send Test Alert</button>
+                    <button id="eventClearBtn" class="event-test-btn event-clear-btn" type="button"><i class="fas fa-trash-can" aria-hidden="true"></i> Clear Event History</button>
+                </div>
+                {% endif %}
+            </div>
+            <p id="eventsInfo" class="event-info">Loading event history...</p>
+            <p id="eventClearFeedback" class="event-clear-feedback" role="status" aria-live="polite"></p>
+            <div class="event-history-list" id="eventHistoryList"></div>
+        </section>
+        {% endif %}
+
+        <div class="bottom-grid">
+            <div class="mini-card">
+                <h4><i class="fas fa-bullseye"></i> System Objective</h4>
+                <div class="mini-text">
+                    Monitor the smart space with sensors and cameras, detecting intrusions and fire anomalies in real time.
+                </div>
+            </div>
+
+            <div class="mini-card">
+                <h4><i class="fas fa-bell"></i> Alerts</h4>
+                <div class="mini-text">
+                    When AI detects fire or smoke, the dashboard flags it even if MQTT sensor data is not yet available. The automatic siren is disabled during the testing phase.
+                </div>
+            </div>
+
+            <div class="mini-card">
+                <h4><i class="fas fa-cloud"></i> Global MQTT</h4>
+                <div class="mini-text">
+                    ESP32 publishes environmental data over MQTT Cloud; Flask fuses sensor and AI results on the server.
+                </div>
+            </div>
+        </div>
+
+        <footer class="footer">
+            <span>AIoT Smart Space · Advanced Intrusion &amp; Fire Detection System</span>
+            <span>YOLO · Sensor Fusion · MQTT · Firebase</span>
+        </footer>
+    </main>
+
+    <script>
+        const USER_ROLE = {{ (current_user.role if current_user.is_authenticated else '') | tojson }};
+        // Phù hợp với OFFLINE_TIMEOUT_SECONDS=30, AI_STALE_SECONDS=6 trong .env.
+        const SENSOR_TIMEOUT_SECONDS = 30;
+        const AI_TIMEOUT_SECONDS = 6;
+        const evtSource = new EventSource("{{ url_for('sensor_stream') }}");
+
+        function setText(id, value) {
+            document.getElementById(id).textContent = value;
+        }
+        function setState(id, label, color = 'neutral') {
+            const el = document.getElementById(id);
+            el.textContent = label;
+            el.className = (id === 'status' ? 'status-value ' :
+                ['personAI', 'fireAI', 'smokeAI'].includes(id) ? 'ai-result ' :
+                'connection-value ') + color;
+        }
+        function toConfidence(value) {
+            return Number.isFinite(Number(value)) ? (Number(value) * 100).toFixed(0) + '%' : '--';
+        }
+        function recentlyUpdated(ts, thresholdSeconds) {
+            const t = Number(ts || 0);
+            const age = (Date.now() / 1000) - t;
+            return t > 0 && age >= -3 && age <= thresholdSeconds;
+        }
+
+        function renderDashboard(data) {
+            const sensor = data.sensor || {};
+            const ai = data.ai || {};
+            const fusion = data.fusion || {};
+            const security = data.security || {};
+            const system = data.system || {};
+            if (eventTestBtn) eventTestBtn.hidden = !Boolean(system.event_test_enabled);
+
+            const mqttOnline = Boolean(data.mqtt_connected);
+            const sensorTS = Number(sensor.last_update_ts || data.last_update_ts || 0);
+            const sensorFresh = mqttOnline && recentlyUpdated(sensorTS, SENSOR_TIMEOUT_SECONDS);
+            const cameraReady = Boolean(system.camera_connected) && recentlyUpdated(ai.last_update_ts, AI_TIMEOUT_SECONDS);
+            const fireModelReady = Boolean(system.fire_model_enabled);
+            const fireAIReady = cameraReady && fireModelReady && recentlyUpdated(ai.fire_last_update_ts, AI_TIMEOUT_SECONDS);
+            const fire = fireAIReady && Boolean(ai.fire_detected);
+            const smoke = fireAIReady && Boolean(ai.smoke_detected);
+            const person = cameraReady && Boolean(ai.person_detected);
+            const intrusionEnabled = Boolean(system.intrusion_enabled);
+            const gasThreshold = Number(system.fire_gas_threshold || 0);
+            renderSecurity(security, cameraReady);
+
+            // Không hiển thị số 0 giả khi ESP32 chưa gửi dữ liệu.
+            setText('temp', sensorFresh && Number.isFinite(Number(sensor.temperature)) ?
+                Number(sensor.temperature).toFixed(1) + ' °C' : '--');
+            setText('air', sensorFresh ? String(data.gas ?? sensor.gas ?? '--') : '--');
+            setText('motion', !intrusionEnabled ? 'DISABLED' :
+                !sensorFresh ? 'NO DATA' : (sensor.presence ? 'DETECTED' : 'CLEAR'));
+            setText('risk', sensorFresh ? String(data.risk_score ?? '--') : '--');
+
+            setState('mqttStatus', mqttOnline ? 'CONNECTED' : 'DISCONNECTED', mqttOnline ? 'normal' : 'danger');
+            setText('lastUpdate', sensorFresh ? (sensor.last_update || data.last_update || '--') :
+                (sensorTS ? 'STALE DATA' : '--'));
+            setState('edgeHealth', sensorFresh ? 'STREAMING' :
+                sensorTS ? 'SIGNAL LOST' : 'NO DATA', sensorFresh ? 'normal' : 'unavailable');
+
+            setText('cameraHealth', cameraReady ? 'Camera: ONLINE' : 'Camera: NO FRESH FRAMES');
+            setText('modelHealth', !fireModelReady ? 'Fire/Smoke model: UNAVAILABLE' :
+                fireAIReady ? 'Fire/Smoke model: MONITORING' : 'Fire/Smoke model: WAITING FOR FRAMES');
+            setText('aiSpeed', cameraReady ?
+                `FPS: ${Number(ai.fps || 0).toFixed(1)} · AI: ${Number(ai.inference_ms || 0).toFixed(0)} ms` :
+                'FPS: -- · AI: --');
+
+            // Person inference can be intentionally disabled in smoke/fire-only tests.
+            const personModelOff = system.ai_enabled === false && cameraReady;
+            setState('personAI', !cameraReady ? 'NOT READY' : personModelOff ? 'OFF (TEST)' :
+                person ? 'DETECTED' : 'CLEAR',
+                !cameraReady ? 'unavailable' : personModelOff ? 'neutral' : person ? 'warning' : 'normal');
+            setText('personConfidence', 'Confidence: ' +
+                (!personModelOff && person ? toConfidence(ai.person_confidence) : '--'));
+            setState('fireAI', !fireAIReady ? 'NOT READY' : fire ? 'DETECTED' : 'CLEAR',
+                !fireAIReady ? 'unavailable' : fire ? 'danger' : 'normal');
+            setText('fireConfidence', 'Confidence: ' + (fire ? toConfidence(ai.fire_confidence) : '--'));
+            setState('smokeAI', !fireAIReady ? 'NOT READY' : smoke ? 'DETECTED' : 'CLEAR',
+                !fireAIReady ? 'unavailable' : smoke ? 'warning' : 'normal');
+            setText('smokeConfidence', 'Confidence: ' + (smoke ? toConfidence(ai.smoke_confidence) : '--'));
+
+            // Phase 3.2: ALERT (AI fire) and WARNING (smoke/gas) are independent
+            // of CONFIRMED (independent AI + gas evidence). Never imply confirmed
+            // fire solely because YOLO detected a flame.
+            const fireState = String(fusion.fire_state || 'UNAVAILABLE').toUpperCase();
+            const dualSource = sensorFresh && fireAIReady &&
+                Boolean(fusion.fire_confirmed) && (fire || smoke);
+            const gasWarning = sensorFresh && Boolean(fusion.gas_warning);
+            const fireStateMap = {
+                CONFIRMED: ['TWO-SOURCE EVIDENCE', 'danger'],
+                ALERT: ['FIRE ALERT – AI', 'danger'],
+                WARNING: ['EARLY WARNING', 'warning'],
+                SUSPECTED: ['EARLY WARNING', 'warning'], // older server compatibility
+                NORMAL: ['NOT DETECTED', 'normal'],
+                UNAVAILABLE: ['NOT READY', 'unavailable']
+            };
+            // A stale AI state must not masquerade as a current visual detection.
+            const effectiveFireState = (!sensorFresh && !fireAIReady) ? 'UNAVAILABLE' : fireState;
+            const fireLabel = fireStateMap[effectiveFireState] || ['NO DATA', 'unavailable'];
+            setState('fireFusion', fireLabel[0], fireLabel[1]);
+            setText('gasNote', gasThreshold > 0 ?
+                `MQ-135 threshold: ${gasThreshold} (raw ADC, for testing only; calibration required).` :
+                'MQ-135 not calibrated: fire cannot be confirmed via Sensor Fusion.');
+
+            let label, note, color, level;
+            if (dualSource) {
+                label = 'MULTI-SOURCE FIRE WARNING';
+                note = 'AI and MQ-135 showed anomalies in the same time window. This is prototype evidence, not a certified fire confirmation.';
+                color = 'danger'; level = 'CONFIRMED';
+            } else if (fire) {
+                label = 'FIRE ALERT – AI DETECTION';
+                note = 'AI detected a possible flame. Treat it as a high-priority warning and verify safety immediately. ' +
+                    (sensorFresh ? 'The MQ-135 has not corroborated the event.' : 'The Edge Node has no fresh sensor data.');
+                color = 'danger'; level = 'ALERT';
+            } else if (smoke) {
+                label = 'SMOKE WARNING – AI DETECTION';
+                note = 'AI detected possible smoke. Investigate promptly; MQ-135 confirmation is not required for an early warning. ' +
+                    (sensorFresh ? 'The gas sensor has not corroborated the event.' : 'The Edge Node has no fresh sensor data.');
+                color = 'warning'; level = 'WARNING';
+            } else if (gasWarning || (sensorFresh && ['WARNING', 'SUSPECTED'].includes(fireState))) {
+                label = 'ABNORMAL AIR QUALITY – EARLY WARNING';
+                note = 'The MQ-135 test threshold was exceeded. This is an environmental warning, not proof of fire; check the area.';
+                color = 'warning'; level = 'WARNING';
+            } else if (cameraReady && security.status === 'INTRUSION_ALERT') {
+                label = 'SMART INTRUSION ALERT';
+                note = 'A tracked person stayed in the armed security zone beyond the dwell threshold (camera-only demo).';
+                color = 'danger'; level = '';
+            } else if (intrusionEnabled && fusion.intrusion_confirmed && sensorFresh && cameraReady) {
+                label = 'INTRUSION ALERT';
+                note = 'Radar and YOLO person detections coincided in the configured fusion window.';
+                color = 'danger'; level = '';
+            } else if (!sensorFresh) {
+                label = 'SENSOR DATA MISSING';
+                note = 'The ESP32 / MQ-135 has no fresh measurements. MQTT connected does not mean sensor data is available.';
+                color = 'unavailable'; level = '';
+            } else if (!cameraReady || !fireAIReady) {
+                label = 'AI MONITORING NOT READY';
+                note = !fireModelReady ? 'The Fire/Smoke model could not be loaded.' :
+                    'Camera or Fire/Smoke inference results are no longer updating.';
+                color = 'unavailable'; level = '';
+            } else {
+                label = 'ALL CLEAR – ACTIVE MONITORING';
+                note = 'No anomalies currently detected by the available sources. This is not a guarantee of safety.';
+                color = 'normal'; level = 'NORMAL';
+            }
+            setState('status', label, color);
+            setText('statusNote', note);
+            document.getElementById('fireLevel').dataset.level = level;
+
+            if (USER_ROLE === 'admin') {
+                const btn = document.getElementById('btnAlarm');
+                const autoAlarm = Boolean(system.auto_alarm_enabled);
+                btn.disabled = !autoAlarm;
+                btn.title = autoAlarm ? 'Control the siren based on the Sensor Fusion state' :
+                    'AUTO_ALARM_ENABLED=false: the automatic siren is disabled for testing';
+                if (!autoAlarm) {
+                    btn.textContent = 'OFF (TESTING)';
+                    btn.className = 'btn btn-disabled';
+                } else if (data.manual_off) {
+                    btn.textContent = 'SIREN MUTED';
+                    btn.className = 'btn btn-off';
+                } else {
+                    btn.textContent = 'AUTO';
+                    btn.className = 'btn btn-on';
+                }
+            }
+        }
+
+
+        // Phase 4: read-only event history, separate from sensor SSE and camera stream.
+        let eventRefreshBusy = false;
+        async function refreshEventHistory() {
+            if (eventRefreshBusy) return;
+            eventRefreshBusy = true;
+            const info = document.getElementById('eventsInfo');
+            const container = document.getElementById('eventHistoryList');
+            if (!container || !info || USER_ROLE !== 'admin') {
+                eventRefreshBusy = false;
+                return;
+            }
+            try {
+                const response = await fetch('/events/recent', {cache:'no-store'});
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const data = await response.json();
+                container.replaceChildren();
+                if (!data.enabled) {
+                    info.textContent = 'Event logging disabled in .env.';
+                    return;
+                }
+                const events = Array.isArray(data.events) ? data.events : [];
+                info.textContent = events.length ? `Showing ${events.length} recent event(s).` :
+                    'No events recorded yet. Fire/Smoke warnings or armed intrusion alerts will appear here.';
+                for (const event of events) {
+                    const item = document.createElement('article');
+                    item.className = 'event-item';
+                    if (event.has_image && /^[0-9a-f]{32}$/.test(event.id || '')) {
+                        const link = document.createElement('a');
+                        link.href = `/events/image/${event.id}`;
+                        link.target = '_blank';
+                        link.rel = 'noopener noreferrer';
+                        const img = document.createElement('img');
+                        img.className = 'event-thumb';
+                        img.alt = 'Event evidence snapshot';
+                        img.loading = 'lazy';
+                        img.src = link.href;
+                        link.appendChild(img); item.appendChild(link);
+                    } else {
+                        const blank = document.createElement('div');
+                        blank.className = 'event-thumb event-empty-thumb';
+                        blank.textContent = 'No image'; item.appendChild(blank);
+                    }
+                    const body = document.createElement('div');
+                    body.className = 'event-content';
+                    const heading = document.createElement('div');
+                    heading.className = 'event-title';
+                    heading.textContent = `${event.category || 'EVENT'} · ${event.event_type || 'UNKNOWN'} `;
+                    const badge = document.createElement('span');
+                    const level = ['WARNING','ALERT','CONFIRMED'].includes(event.level) ? event.level : 'WARNING';
+                    badge.className = 'event-level ' + level;
+                    badge.textContent = level; heading.appendChild(badge);
+                    const metadata = document.createElement('div');
+                    metadata.className = 'event-meta';
+                    const conf = event.confidence == null ? 'N/A' : (Number(event.confidence)*100).toFixed(0)+'%';
+                    metadata.textContent = `${event.timestamp || '--'} · Confidence: ${conf}
+Firebase: ${event.firebase_status || '--'} · Telegram: ${event.telegram_status || '--'}`;
+                    metadata.style.whiteSpace = 'pre-line';
+                    body.append(heading,metadata); item.appendChild(body); container.appendChild(item);
+                }
+            } catch(err) {
+                info.textContent = 'Could not load event history (' + err.message + ').';
+            } finally { eventRefreshBusy = false; }
+        }
+        const eventTestBtn = document.getElementById('eventTestBtn');
+        if (eventTestBtn) {
+            eventTestBtn.addEventListener('click', async () => {
+                eventTestBtn.disabled = true;
+                try {
+                    const res = await fetch('/events/test', {method:'POST', headers:{
+                        'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                        'Content-Type':'application/json'
+                    }, body:'{}'});
+                    const data = await res.json();
+                    if (!res.ok || !data.success) throw new Error(data.message || 'Test failed');
+                    await refreshEventHistory();
+                } catch(err) { alert('Event test: '+err.message); }
+                finally { eventTestBtn.disabled = false; }
+            });
+        }
+        const eventClearBtn = document.getElementById('eventClearBtn');
+        if (eventClearBtn) {
+            eventClearBtn.addEventListener('click', async () => {
+                if (eventClearBtn.disabled) return;
+                const ok = window.confirm(
+                    'DELETE ALL EVENT HISTORY?\n\n' +
+                    'This deletes local event JSON records and snapshots from the Flask server, and clears the Firebase events node when connected.\n' +
+                    'Sensor data, user accounts, and Telegram messages will not be deleted.\n\n' +
+                    'This action cannot be undone. Do you want to continue?'
+                );
+                if (!ok) return;
+                const feedback = document.getElementById('eventClearFeedback');
+                eventClearBtn.disabled = true;
+                if (eventTestBtn) eventTestBtn.disabled = true;
+                if (feedback) { feedback.className = 'event-clear-feedback'; feedback.textContent = 'Clearing event history...'; }
+                try {
+                    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+                    if (!csrfToken) throw new Error('CSRF token missing. Reload the page and try again.');
+                    const response = await fetch('/events/clear', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        cache: 'no-store',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': csrfToken
+                        },
+                        body: JSON.stringify({confirm: 'DELETE_EVENTS'})
+                    });
+                    const contentType = response.headers.get('content-type') || '';
+                    const data = contentType.includes('application/json') ? await response.json() : {};
+                    if (!response.ok || data.success !== true) {
+                        throw new Error(data.message || `HTTP ${response.status}. Check the Flask server and the /events/clear endpoint.`);
+                    }
+                    if (feedback) {
+                        feedback.className = 'event-clear-feedback success';
+                        feedback.textContent = 'Event history cleared. New events may appear if an alert is still active.';
+                    }
+                    await refreshEventHistory();
+                } catch (err) {
+                    if (feedback) {
+                        feedback.className = 'event-clear-feedback error';
+                        feedback.textContent = 'Failed to clear history: ' + err.message;
+                    }
+                } finally {
+                    eventClearBtn.disabled = false;
+                    if (eventTestBtn) eventTestBtn.disabled = false;
+                }
+            });
+        }
+        refreshEventHistory();
+        setInterval(refreshEventHistory, 6000);
+
+        // Draw-on-video zone UI. Coordinates are normalized to source image, not the CSS box.
+        const zoneCanvas = document.getElementById('zoneCanvas');
+        const securityVideo = document.getElementById('securityVideo');
+        const drawBtn = document.getElementById('zoneDrawBtn');
+        const armBtn = document.getElementById('securityArmBtn');
+        const clearBtn = document.getElementById('zoneClearBtn');
+        let securityData = {};
+        let editingZone = false;
+        let zoneOrigin = null;
+        let zoneDraft = null;
+
+        function imageViewport() {
+            const box = securityVideo.getBoundingClientRect();
+            const naturalW = securityVideo.naturalWidth || 16;
+            const naturalH = securityVideo.naturalHeight || 9;
+            const scale = Math.min(box.width / naturalW, box.height / naturalH);
+            const width = naturalW * scale, height = naturalH * scale;
+            return { left: (box.width-width)/2, top: (box.height-height)/2, width, height };
+        }
+        function zonePoint(event) {
+            const rect = zoneCanvas.getBoundingClientRect();
+            const view = imageViewport();
+            const px = event.clientX - rect.left - view.left;
+            const py = event.clientY - rect.top - view.top;
+            if (px < 0 || py < 0 || px > view.width || py > view.height) return null;
+            return [px / view.width, py / view.height];
+        }
+        function repaintZoneDraft() {
+            const dpr = window.devicePixelRatio || 1;
+            const rect = zoneCanvas.getBoundingClientRect();
+            zoneCanvas.width = Math.max(1, Math.round(rect.width*dpr));
+            zoneCanvas.height = Math.max(1, Math.round(rect.height*dpr));
+            const ctx = zoneCanvas.getContext('2d');
+            ctx.setTransform(dpr,0,0,dpr,0,0);
+            if (!editingZone || !zoneDraft) return;
+            const v = imageViewport();
+            const [x1,y1,x2,y2] = zoneDraft;
+            ctx.fillStyle = 'rgba(34,211,238,.14)';
+            ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2;
+            ctx.fillRect(v.left+x1*v.width,v.top+y1*v.height,(x2-x1)*v.width,(y2-y1)*v.height);
+            ctx.strokeRect(v.left+x1*v.width,v.top+y1*v.height,(x2-x1)*v.width,(y2-y1)*v.height);
+        }
+        function stopZoneEditing() {
+            editingZone = false; zoneOrigin = null; zoneDraft = null;
+            zoneCanvas.classList.remove('zone-editing');
+            if(drawBtn) drawBtn.textContent = 'Draw Zone';
+            repaintZoneDraft();
+        }
+        async function securityPost(endpoint, payload) {
+            const csrf = document.querySelector('meta[name="csrf-token"]').content;
+            const response = await fetch(endpoint,{ method:'POST',
+                headers:{'Content-Type':'application/json','X-CSRFToken':csrf},
+                body:JSON.stringify(payload) });
+            let result = {};
+            try { result = await response.json(); } catch (_) {}
+            if(!response.ok || !result.success) throw new Error(result.message || `HTTP ${response.status}`);
+            return result;
+        }
+        function securityFeedback(message) { document.getElementById('zoneFeedback').textContent = message; }
+        function renderSecurity(security, cameraReady) {
+            securityData = security;
+            const status = !cameraReady && security.armed ? 'OFFLINE' : (security.status || 'WAITING');
+            const statusNode = document.getElementById('securityStatus');
+            const statusNames = { INTRUSION_ALERT:'INTRUSION ALERT', OBSERVING:'PERSON IN ZONE',
+                CLEAR:'CLEAR', DISARMED:'DISARMED', OFFLINE:'CAMERA OFFLINE',
+                NO_ZONE:'SET UP ZONE', DISABLED:'DISABLED' };
+            statusNode.textContent = statusNames[status] || status.replaceAll('_',' ');
+            statusNode.classList.toggle('security-alert',status==='INTRUSION_ALERT');
+            statusNode.classList.toggle('security-offline',status==='OFFLINE'||status==='NO_ZONE');
+            const peopleReady = cameraReady && Boolean(security.enabled);
+            const totalCount = Math.max(0, Number(security.people_count) || 0);
+            const insideCount = Math.max(0, Number(security.inside_count) || 0);
+            document.getElementById('securityPeople').textContent = peopleReady ? totalCount : '--';
+            document.getElementById('securityInside').textContent = peopleReady ? insideCount : '--';
+            document.getElementById('securityDwell').textContent = peopleReady && security.armed && security.zone
+                ? Number(security.dwell_seconds || 0).toFixed(1)+'s' : '--';
+            document.getElementById('securityArmedLabel').textContent = security.armed ? 'ARMED' : 'DISARMED';
+            if (armBtn) {
+                armBtn.textContent = security.armed ? 'DISARM Security' : 'ARM Security';
+                armBtn.classList.toggle('security-armed',Boolean(security.armed));
+                armBtn.disabled = !security.enabled || (!security.zone && !security.armed);
+            }
+            if (drawBtn) drawBtn.disabled = !security.enabled || security.armed;
+            if (clearBtn) clearBtn.disabled = !security.enabled || security.armed || !security.zone;
+        }
+        if (drawBtn) drawBtn.addEventListener('click', () => {
+            if (securityData.armed) return;
+            if (editingZone) { stopZoneEditing(); securityFeedback('Zone drawing cancelled.'); return; }
+            editingZone = true; zoneDraft = null;
+            zoneCanvas.classList.add('zone-editing');
+            drawBtn.textContent = 'Cancel Drawing';
+            securityFeedback('Drag on the live camera image to select a rectangle.');
+            repaintZoneDraft();
+        });
+        zoneCanvas.addEventListener('pointerdown', event => {
+            if (!editingZone) return;
+            const point = zonePoint(event); if (!point) return;
+            zoneOrigin = point; zoneDraft = [point[0],point[1],point[0],point[1]];
+            zoneCanvas.setPointerCapture(event.pointerId);
+        });
+        zoneCanvas.addEventListener('pointermove', event => {
+            if (!editingZone || !zoneOrigin) return;
+            const p=zonePoint(event); if(!p) return;
+            zoneDraft=[Math.min(zoneOrigin[0],p[0]), Math.min(zoneOrigin[1],p[1]),
+                Math.max(zoneOrigin[0],p[0]), Math.max(zoneOrigin[1],p[1])];
+            repaintZoneDraft();
+        });
+        zoneCanvas.addEventListener('pointerup', async event => {
+            if (!editingZone || !zoneOrigin) return;
+            const p=zonePoint(event);
+            if(p) zoneDraft=[Math.min(zoneOrigin[0],p[0]), Math.min(zoneOrigin[1],p[1]),
+                Math.max(zoneOrigin[0],p[0]), Math.max(zoneOrigin[1],p[1])];
+            zoneOrigin = null;
+            if(!zoneDraft || zoneDraft[2]-zoneDraft[0]<0.05 || zoneDraft[3]-zoneDraft[1]<0.05) {
+                securityFeedback('Zone is too small. Draw a bigger rectangle.'); return;
+            }
+            try { await securityPost('/security/zone',{zone:zoneDraft});
+                securityFeedback('Security zone saved. Select ARM Security to begin monitoring.');
+                stopZoneEditing();
+            } catch(error) { securityFeedback('Unable to save zone: '+error.message); }
+        });
+        zoneCanvas.addEventListener('pointercancel', () => { zoneOrigin=null; zoneDraft=null; repaintZoneDraft(); });
+        if (clearBtn) clearBtn.addEventListener('click',async()=>{
+            try { await securityPost('/security/zone',{zone:null}); stopZoneEditing();
+                securityFeedback('Security zone cleared.'); }
+            catch(err){ securityFeedback(err.message); }
+        });
+        if (armBtn) armBtn.addEventListener('click',async()=>{
+            const willArm = !Boolean(securityData.armed);
+            try { await securityPost('/security/arm',{armed:willArm});
+                stopZoneEditing(); securityFeedback(willArm ? 'ARMED – monitoring selected zone.' : 'DISARMED – no intrusion alerts.'); }
+            catch(err){ securityFeedback(err.message); }
+        });
+        window.addEventListener('resize', repaintZoneDraft);
+        securityVideo.addEventListener('load', repaintZoneDraft);
+
+        evtSource.onmessage = function(event) {
+            try {
+                renderDashboard(JSON.parse(event.data));
+            } catch (err) {
+                console.error('Failed to update dashboard state:', err);
+            }
+        };
+        evtSource.onerror = function() {
+            setState('mqttStatus', 'WEB LINK LOST', 'danger');
+            setState('status', 'DASHBOARD DISCONNECTED', 'unavailable');
+            setText('statusNote', 'The browser is not receiving updates from Flask. The last state may be outdated.');
+            document.body.style.backgroundColor = '#fffbeb';
+            if (USER_ROLE === 'admin') {
+                const btn = document.getElementById('btnAlarm');
+                btn.disabled = true;
+                btn.className = 'btn btn-disabled';
+            }
+        };
+
+        function toggleAlarm() {
+            if (document.getElementById('btnAlarm').disabled) return;
+            if (USER_ROLE !== "admin") {
+                alert("You do not have permission to control the alarm system.");
+                return;
+            }
+
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+            fetch('/toggle_alarm', {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': csrfToken,
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(async response => {
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    alert(data.message || "Unable to control the system.");
+                    return;
+                }
+            })
+            .catch(() => {
+                alert("An error occurred while sending the control command.");
+            });
+        }
+    </script>
+    <script>
+        // UI-only enhancement: header clock (independent of dashboard data logic).
+        (function () {
+            const clock = document.getElementById('uiClock');
+            if (!clock) return;
+            const tick = () => {
+                clock.textContent = new Date().toLocaleTimeString('en-GB', { hour12: false });
+            };
+            tick();
+            setInterval(tick, 1000);
+        })();
+    </script>
+</body>
+</html>

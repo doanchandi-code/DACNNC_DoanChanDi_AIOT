@@ -1,0 +1,6 @@
+Flask
+flask-login
+firebase-admin
+paho-mqtt
+requests
+gunicorn
